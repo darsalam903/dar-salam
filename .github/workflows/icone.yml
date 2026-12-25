@@ -1,0 +1,28 @@
+name: icone
+on:
+  push:
+    paths: ['.github/workflows/icone.yml']
+permissions:
+  contents: write
+jobs:
+  icone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages pillow
+      - shell: python
+        run: |
+          import re, base64, io
+          from PIL import Image
+          s = open('app.js', encoding='utf-8').read()
+          m = re.search(r'const LOGO="data:image/jpeg;base64,([^"]+)"', s)
+          im = Image.open(io.BytesIO(base64.b64decode(m.group(1)))).convert('RGB').resize((430, 430), Image.LANCZOS)
+          c = Image.new('RGB', (512, 512), 'white')
+          c.paste(im, (41, 41))
+          c.save('icon.png')
+      - run: |
+          git config user.name darsalam903
+          git config user.email 373655633+darsalam903@users.noreply.github.com
+          git add icon.png
+          git commit -m "Icone de l'application"
+          git push
