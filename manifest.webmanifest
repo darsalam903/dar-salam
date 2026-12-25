@@ -1,0 +1,19 @@
+{
+ "name": "Gestion Dar Salam",
+ "short_name": "Dar Salam",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#F3F6F2",
+ "theme_color": "#0A5232",
+ "lang": "fr",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ],
+ "id": "./"
+}
