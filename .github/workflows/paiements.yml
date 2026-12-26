@@ -1,0 +1,147 @@
+name: paiements
+on:
+  push:
+    paths: ['.github/workflows/paiements.yml']
+permissions:
+  contents: write
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          import sys,re,hashlib
+          src=dst='app.js'
+          t=open(src,encoding='utf-8',newline='').read()
+          bad=[]
+          def r(a,b,n=1):
+              global t
+              c=t.count(a)
+              if c!=n: bad.append((c,a[:110])); return
+              t=t.replace(a,b)
+          def cut(start,end,b):
+              global t
+              if t.count(start)!=1: bad.append((t.count(start),'CUT '+start[:90])); return
+              i=t.index(start); j=t.index(end,i); t=t[:i]+b+t[j:]
+          # calcul : ni mois ni echeances, « retard » = simplement ce qui reste
+          r('const ech=c.echeances||[];const sco=ech.length?ech.reduce((a,t)=>a+num(t.montant),0):num(c.fraisScolarite);const fi=num(c.fraisInscription);','const sco=scoAn(c);const fi=num(c.fraisInscription);')
+          r('function fin(e){','/* Paiements libres : montant, date et reste. Aucun mois ni échéance. */\nconst scoAn=c=>(c?.echeances||[]).reduce((a,t)=>a+num(t.montant),0)||num(c?.fraisScolarite);\nconst paySuite=e=>S.paiements.filter(p=>p.eleveId===e.id&&!p.annule&&(p.motif==="Inscription"||p.motif==="Scolarité")).sort((a,b)=>isoD(a.date).localeCompare(isoD(b.date))||num(a.recu)-num(b.recu));\nconst payReste=(p,e)=>!e||!e.id||p.annule||isSocial(e)||(p.motif!=="Inscription"&&p.motif!=="Scolarité")?null:Math.max(0,fin(e).du-recuPaid(p,e));\nconst resteTxt=(p,e)=>{const v=payReste(p,e);return v==null?"—":v?money(v):"Soldé"};\nfunction fin(e){')
+          cut('const ym=today().slice(0,7);const exig=ech.length?','return{du,paye,reste,sit,exig','const exig=du,retard=reste;')
+          # tableau de bord
+          cut(' · <b style="color:var(--bad)">${money(el.reduce((a,e)=>a+F[e.id].retard,0))}','</div>','')
+          # fiche eleve
+          r('<div><small>En retard à ce jour</small><b style="color:${f.retard?"var(--bad)":"inherit"}">${money(f.retard)}</b></div></div>${echStatus(e,f)}','</div>')
+          r('<table><tbody>${pays.map(p=>`<tr class="click" data-act="recu" data-id="${p.id}"><td>${frDate(p.date)}</td><td>Reçu n° ${esc(p.recu)}</td><td>${esc(p.motif)}</td><td class="n">${money(p.montant)}</td></tr>`)','<table><thead><tr><th>Date</th><th class="n">Payé</th><th class="n">Reste</th><th>Motif</th><th>Reçu</th></tr></thead><tbody>${pays.map(p=>`<tr class="click" data-act="recu" data-id="${p.id}"><td>${frDate(p.date)}</td><td class="n"><b>${money(p.montant)}</b></td><td class="n">${resteTxt(p,e)}</td><td>${esc(p.motif)}${p.annule?" (annulé)":""}</td><td>n° ${esc(p.recu)}</td></tr>`)')
+          # page scolarite
+          r('opts(["En retard","Non payé","Partiel","Soldé","Social"]','opts(["Non payé","Partiel","Soldé","Social"]')
+          r('(U.scSit==="En retard"?x.f.retard>0:x.f.sit===U.scSit)','(x.f.sit===U.scSit)')
+          cut('<div class="tile"><div class="k">En retard à ce jour</div>','${soc.length?T("Social (gratuits)"','')
+          r('`${l.filter(x=>x.f.reste>0).length} élève(s) concerné(s)`,";color:var(--bad)")}','`${l.filter(x=>x.f.reste>0).length} élève(s) concerné(s)`,";color:var(--bad)")}<div class="tile"><div class="k">Liste à imprimer</div><button class="btn sm" data-act="retardPrint" style="margin-top:6px">Payé, date et reste</button></div>')
+          r('<th class="n">Solde :<br>reste à payer</th><th class="n">En retard</th>','<th class="n">Solde :<br>reste à payer</th><th>Dernier<br>paiement</th>')
+          r('<td class="n">${f.retard?`<span class="pill bad">${money(f.retard)}</span>`:`<span class="muted">—</span>`}</td><td>${sitPill(f.sit)}</td>','<td>${lastPayTxt(e)}</td><td>${sitPill(f.sit)}</td>')
+          r('const resteTxt=','const lastPayTxt=e=>{const p=paySuite(e).pop();return p?`${money(p.montant)}<div class="muted" style="font-size:.8rem">${frDate(p.date)}</div>`:`<span class="muted">—</span>`};\nconst resteTxt=')
+          r('<th>Motif</th><th>Mode</th><th class="n">Montant</th></tr></thead><tbody>${l.map(p=>{const e=elv(p.eleveId);return`','<th>Motif</th><th>Mode</th><th class="n">Montant</th><th class="n">Reste</th></tr></thead><tbody>${l.map(p=>{const e=elv(p.eleveId);return`')
+          r('<td>${esc(p.mode)}</td><td class="n"><b>${money(p.montant)}</b></td></tr>`}).join("")||`<tr><td colspan="7" class="muted">Aucun paiement.','<td>${esc(p.mode)}</td><td class="n"><b>${money(p.montant)}</b></td><td class="n">${resteTxt(p,e)}</td></tr>`}).join("")||`<tr><td colspan="8" class="muted">Aucun paiement.')
+          r('<tfoot><tr><td colspan="6">Total</td><td class="n">${money(tot)}</td></tr></tfoot>','<tfoot><tr><td colspan="6">Total</td><td class="n">${money(tot)}</td><td></td></tr></tfoot>')
+          r('<td class="n">${money(du-pa)}</td><td class="n">${money(rt)}</td>','<td class="n">${money(du-pa)}</td><td></td>')
+          # encaissement
+          r('${f.retard?` · en retard à ce jour : ${money(f.retard)}`:""}`','`')
+          cut('if(motif==="Scolarité"){if(f.retard)','return 0}','if(motif==="Scolarité")return f.reste;')
+          cut('function echStatus(e,f){','function feeBlock(','')
+          r('i.placeholder=v?"attendu : "+money(v):"montant versé"','i.placeholder=v?"reste : "+money(v):"montant versé"')
+          r('"attendu : "+money(payDefault(e,"Scolarité"))','"reste : "+money(payDefault(e,"Scolarité"))')
+          r('placeholder="ex. le père, 1re tranche"','placeholder="ex. le père"')
+          cut('const feeInfo=k=>{','\ndocument.addEv','const feeInfo=k=>k.nom?`${esc(k.nom)} : inscription ${money(k.fraisInscription)} · scolarité de l\'année ${money(scoAn(k))}`:"";')
+          # reglage de la classe
+          cut('<span style="font-weight:400">Calculée automatiquement si','</label>','')
+          cut('<label class="full">Échéancier de la scolarité','${matEditor("k-mat"','')
+          r('value="${esc(k.fraisScolarite||"")}"','value="${esc(scoAn(k)||"")}"')
+          # export et impressions
+          r('["reste","Reste","money"],["retard","En retard","money"],','["reste","Reste","money"],')
+          r('"Motif","Mode","Montant","Note"],...p.map(x=>','"Motif","Mode","Montant","Reste","Note"],...p.map(x=>')
+          cut('retardPrint:()=>{','\n editPay:','''retardPrint:()=>{const l=eleves().filter(e=>!U.scClasse||e.classeId===U.scClasse).map(e=>({e,f:fin(e)})).filter(x=>x.f.reste>0).sort((a,b)=>byOrd(cls(a.e.classeId)||{},cls(b.e.classeId)||{})||byName(a.e,b.e));if(!l.length){toast("Aucun élève ne doit encore.");return}const T=l.reduce((a,x)=>a+x.f.reste,0);
+             printDoc(`Reste à payer ${today()}`,"Reste à payer",`<div class="page">${docHead("Liste des restes à payer","au "+frDate(today()))}<table><thead><tr><th>N°</th><th>Élève</th><th>Classe</th><th>Parent</th><th>Téléphone</th><th>Payé (date)</th><th>Total payé</th><th>Reste</th></tr></thead><tbody>${l.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(fullName(x.e))}</td><td>${esc(clsName(x.e.classeId))}</td><td>${esc(x.e.parentNom)}</td><td>${esc(x.e.parentTel||x.e.urgence)}</td><td>${paySuite(x.e).map(p=>`${money(p.montant)} le ${frDate(p.date)}`).join("<br>")||"—"}</td><td class="n">${money(x.f.paye)}</td><td class="n"><b>${money(x.f.reste)}</b></td></tr>`).join("")}<tr class="tot"><td colspan="7">Total (${l.length} élèves)</td><td class="n">${money(T)}</td></tr></tbody></table></div>`)},''')
+          r('<th>Reste</th><th>En retard</th><th>Situation</th>','<th>Reste</th><th>Dernier paiement</th><th>Situation</th>')
+          r('<td class="n">${x.f.retard?money(x.f.retard):""}</td>','<td>${(p=>p?`${money(p.montant)} le ${frDate(p.date)}`:"")(paySuite(x.e).pop())}</td>')
+          r('<td class="n">${money(T.du-T.pa)}</td><td class="n">${money(T.rt)}</td><td></td>','<td class="n">${money(T.du-T.pa)}</td><td></td><td></td>')
+          r('<tr><td>En retard à ce jour</td><td class="n">${money(rt)}</td></tr>','')
+          r('["retards","Retards de paiement",true','["retards","Reste à payer",true')
+          r('["retards","Retards de paiement","Liste pour les relances"]','["retards","Reste à payer","Montants payés, dates et reste"]')
+          r('élève(s) en retard${d.classe','élève(s) qui doivent encore${d.classe')
+          # releve
+          cut('let left=f.paye+num(e.remise);const ym=today().slice(0,7);\n  const rows=[{l:"Inscription"','const pays=S.paiements','\n  ')
+          r('<tr><td>En retard à ce jour</td><td class="n"><b>${money(f.retard)}</b></td></tr>','')
+          cut('${rows?`<h3','<h3 style="font-size:13px;margin:14px 0 4px">Paiements reçus','')
+          r('<th>Date</th><th>Reçu</th><th>Motif</th><th>Mode</th><th>Montant</th></tr></thead><tbody>${pays.map(','<th>Date</th><th>Reçu</th><th>Motif</th><th>Mode</th><th>Montant</th><th>Reste</th></tr></thead><tbody>${pays.map(')
+          r('<td>${esc(p.mode)}</td><td class="n">${money(p.montant)}</td></tr>`).join("")}</tbody></table>`:"<p>Aucun paiement enregistré.','<td>${esc(p.mode)}</td><td class="n">${money(p.montant)}</td><td class="n">${resteTxt(p,e)}</td></tr>`).join("")}</tbody></table>`:"<p>Aucun paiement enregistré.')
+          r('Relevé par élève (avec échéancier)','Relevé par élève (paiements, dates, reste)')
+          # documents : rappels
+          r('["note","Note de relance : élèves en retard (3 par page)"],["notereste","Note de relance : tous ceux qui doivent encore"]','["note","Note de relance : tous ceux qui doivent encore (3 par page)"]')
+          r('["retard","Fiche détaillée : élèves en retard"],','')
+          r('["vierge","Calendrier des échéances vierge"]','["vierge","Fiche de paiements vierge (date, payé, reste)"]')
+          # finances
+          r('<div class="s">dont <b style="color:var(--bad)">${money(rt)}</b> en retard</div>','')
+          r('<tr><td>&nbsp;&nbsp;dont en retard à ce jour</td><td class="n">${money(rt)}</td></tr>','')
+          # relances
+          r('présente un montant échu de {retard} à ce jour.\\nReste à payer pour l\'année : {reste}.','n\'est pas encore soldée.\\nDéjà payé : {paye}.\\nReste à payer : {reste}.')
+          cut('function nextEch(','function rapMsg(','')
+          r('const nx=nextEch(e,f.paye);const tpl=','const tpl=')
+          r('retard:money(f.retard),reste:money(f.reste),echeance:nx?`${nx.label} (${money(nx.reste)})`:"—"','paye:money(f.paye),retard:money(f.reste),reste:money(f.reste),echeance:"—"')
+          r('.filter(x=>all?x.f.reste>0:x.f.retard>0)','.filter(x=>x.f.reste>0)')
+          r('function rapList(){const all=U.rapAll;return','function rapList(){return')
+          r('(U.rapAll?x.f.reste:x.f.retard)','x.f.reste')
+          cut('<div class="seg" role="group" aria-label="Qui relancer">','${ME.owner?','')
+          r('${U.rapAll?"Reste à percevoir":"Montant en retard"}','Reste à percevoir')
+          r('<th class="n">En retard</th><th class="n">Reste</th><th>Dernier rappel</th>','<th class="n">Payé</th><th class="n">Reste</th><th>Dernier rappel</th>')
+          r('<td class="n">${f.retard?`<span class="pill bad">${money(f.retard)}</span>`:"—"}</td>','<td class="n">${money(f.paye)}</td>')
+          r('{retard} montant en retard · {reste} reste de l\'année · {echeance} prochaine échéance ·','{paye} déjà payé · {reste} reste à payer ·')
+          r('const avis=({e,f})=>{const nx=nextEch(e,f.paye);return','const avis=({e,f})=>{return')
+          cut('<tr><td><b>Montant en retard</b></td>','</tbody></table>\n <p>Nous vous prions','<tr><td><b>Dernier paiement</b></td><td class="n">${(p=>p?`${money(p.montant)} le ${frDate(p.date)}`:"—")(paySuite(e).pop())}</td><td><b>Reste à payer</b></td><td class="n"><b style="color:#b8362a">${money(f.reste)}</b></td></tr>')
+          r('slipPlan({mode:U.rapAll?"reste":"retard",','slipPlan({mode:"reste",')
+          # recus
+          r(':0;const nx=e.id?nextEch(e,paid):null;',':0;',2)
+          cut('<div><small>Prochaine échéance</small>','</div>`:""}\n <div class="rc-f">','<div><small>Date du paiement</small><b>${frDate(p.date)}</b></div>')
+          r('${nx?`\\nProchaine échéance : ${nx.label} — ${money(nx.reste)}`:""}','')
+          # fiches de rappel
+          cut('function slipEch(','function slipEleve(','const slipPays=e=>paySuite(e).slice(-6).map(p=>`<span class="ok">${frDate(p.date)} : ${money(p.montant)} — reste ${resteTxt(p,e)}</span>`).join("");\n')
+          r('const c=cfg();const nx=nextEch(e,f.paye);\n','\n')
+          r('<th>Déjà payé</th><th>En retard à ce jour</th><th>Reste à payer</th>','<th>Déjà payé</th><th>Reste à payer</th>')
+          r('<td class="n"><span class="${f.retard?"sl-big":""}">${f.retard?money(f.retard):"—"}</span></td><td class="n"><b>${money(f.reste)}</b></td>','<td class="n"><span class="sl-big">${money(f.reste)}</span></td>')
+          r('${slipEch(e,f.paye)}','${slipPays(e)}')
+          cut('${f.retard?`Nous vous prions de bien vouloir régler',' Si vous avez déjà payé, merci de ne pas tenir compte de ce rappel.</div>','${f.reste?`Il reste <b>${money(f.reste)}</b> à payer pour votre enfant. Merci de passer à la direction de l\'école.`:`Merci : la scolarité de votre enfant est soldée.`}')
+          cut('function slipVierge(k){','function printSlips(','''function slipVierge(k){const v="<td>&nbsp;</td>".repeat(3);
+           return `<div class="sl">${slipHead("Année scolaire "+esc(annee()))}
+           <div class="sl-to">Aux parents de l'élève : <span class="sl-line">&nbsp;</span> — classe de <b>${esc(k.nom)}</b></div>
+           <table><thead><tr><th>Date</th><th>Payé</th><th>Reste</th><th>Date</th><th>Payé</th><th>Reste</th></tr></thead><tbody>${`<tr>${v}${v}</tr>`.repeat(4)}<tr><td colspan="6" style="background:#0A5232;color:#fff;font-weight:800">Total de l'année : ${money(num(k.fraisInscription)+scoAn(k))}</td></tr></tbody></table>
+           <div class="sl-m">Chers parents, merci de conserver vos reçus : le montant payé, la date et le reste y sont écrits.</div>
+           <div class="sl-f"><div>Signature du parent<div style="height:26px"></div></div><div>Le Directeur${stampHtml("courant")}</div></div></div>`}
+          ''')
+          r('papier(s) à remplir — calendrier des échéances (','fiche(s) de paiements à remplir (')
+          r('`Rappel échéances ${lab} ${annee()}`','`Fiches de paiements ${lab} ${annee()}`')
+          r("frais d'inscription et échéances de chaque classe","frais d'inscription et de scolarité de chaque classe")
+          r("à régler la scolarité aux échéances fixées","à régler la scolarité de l'année")
+          r('Montant en retard : <b style="color:#b8362a">${money(R.ret)}</b> (${R.nret} élève(s)).','Reste à payer : <b style="color:#b8362a">${money(R.ret)}</b> (${R.nret} élève(s)).')
+          r('["retard","Parents en retard de paiement"]','["retard","Parents qui doivent encore"]')
+          r('retard:"En retard de paiement"}','retard:"Parents qui doivent encore"}')
+          r('liste des élèves en retard. WhatsApp','liste des élèves qui doivent encore. WhatsApp')
+          r('${f.retard?`En retard à ce jour : <b style="color:var(--bad)">${money(f.retard)}</b>. `:""}${trop','${trop')
+          cut('${!v&&ech.length?`<div style="font-size:11.5px','</div>\n <div class="sec"><h3>Pièces fournies','')
+          r('money(ech.length?ech.reduce((a,t)=>a+num(t.montant),0):num(k.fraisScolarite))','money(scoAn(k))')
+          r('const ech=[...(k.echeances||[])].sort((a,b)=>echMois(a).localeCompare(echMois(b)));\n','')
+          r('${f.retard?` <span class="pill bad">Retard ${money(f.retard)}</span>`:""}','')
+          r('num(x.montant),x.note||""]})]}])}','num(x.montant),payReste(x,e)??"",x.note||""]})]}])}')
+          assert not bad,bad
+          h=hashlib.sha256(t.encode('utf-8')).hexdigest()
+          assert h=='ab0fe4a819965ece47f30d16db8e238a0b76ad77da3c53d8f2dcd27fae6ad18f',h
+          open(dst,'w',encoding='utf-8',newline='').write(t)
+          w=open('sw.js',encoding='utf-8',newline='').read()
+          assert w.count('const V="dar-2"')==1
+          open('sw.js','w',encoding='utf-8',newline='').write(w.replace('const V="dar-2"','const V="dar-3"'))
+      - run: |
+          node --check app.js
+          node --check sw.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Paiements : montant, date et reste, sans echeances"
+          git push
