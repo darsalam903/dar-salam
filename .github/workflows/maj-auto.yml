@@ -1,0 +1,51 @@
+name: maj-auto
+on:
+  push:
+    paths: ['.github/workflows/maj-auto.yml']
+permissions:
+  contents: write
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          import hashlib
+          def rd(f): return open(f,encoding='utf-8',newline='').read()
+          def wr(f,t): open(f,'w',encoding='utf-8',newline='').write(t)
+          def r(f,a,b,n=1):
+              t=rd(f);assert t.count(a)==n,(f,t.count(a),a);wr(f,t.replace(a,b))
+          OLD='''window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });'''
+          NEW='''var sw = navigator.serviceWorker, had = !!sw.controller, t0 = Date.now();
+              var dispo = function () {
+                if (!had || document.getElementById("majBar")) return;
+                var m = document.getElementById("modal");
+                if (Date.now() - t0 < 20000 && (!m || m.hidden)) { location.reload(); return; }
+                var b = document.createElement("button");
+                b.id = "majBar";
+                b.textContent = "Nouvelle version prête : touchez ici pour l'ouvrir";
+                b.style.cssText = "position:fixed;left:12px;right:12px;top:12px;z-index:99999;padding:14px;border:0;border-radius:10px;background:#E0A21E;color:#1b2a22;font:700 16px sans-serif";
+                b.onclick = function () { location.reload(); };
+                document.body.appendChild(b);
+              };
+              sw.addEventListener("controllerchange", dispo);
+              window.addEventListener("load", function () {
+                sw.register("sw.js", { updateViaCache: "none" }).then(function (g) {
+                  document.addEventListener("visibilitychange", function () { if (!document.hidden) g.update().catch(function () {}); });
+                }).catch(function () {});
+              });'''
+          r('index.html',OLD,NEW);r('index.html','window.DAR_V="1"','window.DAR_V="2"')
+          r('sw.js','const V="dar-3"','const V="dar-4"');r('sw.js','"app.js?v=1"','"app.js?v=2"')
+          r('sw.js','const net=fresh(r,"./")','const net=fresh(new Request(r.url,{cache:"no-cache"}),"./")')
+          r('app.js','.rc-h{display:flex;align-items:center;','#modal .rc-h{flex-wrap:wrap}#modal .rc-no{flex:1 0 150px}#modal .rc-f{margin-bottom:16px}.rc-h{display:flex;align-items:center;')
+          assert hashlib.sha256(open('app.js','rb').read()).hexdigest()=='d8a9019f1ae66480c2e92fc1e3454dedc8add3df3f1abd6db94e7f87b1e676a7','app.js'
+          assert hashlib.sha256(open('index.html','rb').read()).hexdigest()=='92ffd9321bcacf4a96c9738740ecc8078cc0a81e6494b4feaf8bc745182ed2e1','index.html'
+          assert hashlib.sha256(open('sw.js','rb').read()).hexdigest()=='32772c5a85bae9d09e39269d48f97ecfb08608433180592203b223bbcf3f02ec','sw.js'
+      - run: |
+          node --check app.js
+          node --check sw.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Mises a jour automatiques et recu lisible sur telephone"
+          git push
