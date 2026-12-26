@@ -1,0 +1,24 @@
+name: maj2
+on:
+  push:
+    paths: ['.github/workflows/maj2.yml']
+permissions:
+  contents: write
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          def r(f, a, b):
+              s = open(f, encoding='utf-8', newline='').read()
+              assert s.count(a) == 1
+              open(f, 'w', encoding='utf-8', newline='').write(s.replace(a, b))
+          r('app.js', '-num(e.remise))):du;const retard', '-num(e.remise))):0;const retard')
+          r('sw.js', 'const V="dar-1"', 'const V="dar-2"')
+      - run: |
+          git config user.name darsalam903
+          git config user.email 373655633+darsalam903@users.noreply.github.com
+          git commit -am "Sans echeancier, pas de retard"
+          git push
