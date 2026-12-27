@@ -1,5 +1,5 @@
 /* Gestion Dar Salam - fonctionnement sans connexion (v5) */
-const V="dar-4";
+const V="dar-5";
 const CORE=["./","app.js?v=2","icon.png"];
 const LIBS=["https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js","https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js","https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"]; /* Excel, codes-barres et codes QR gardes d'avance ; un echec ne bloque jamais l'application */ function libs(){return caches.open("dar-ext").then(c=>Promise.all(LIBS.map(u=>c.match(u).then(h=>h||fetch(u,{mode:"cors"}).then(res=>res.ok?c.put(u,res):null)).catch(()=>null))))} const MAN="{\"name\": \"Gestion Dar Salam\", \"short_name\": \"Dar Salam\", \"start_url\": \"./\", \"scope\": \"./\", \"display\": \"standalone\", \"background_color\": \"#F3F6F2\", \"theme_color\": \"#0A5232\", \"lang\": \"fr\", \"icons\": [{\"src\": \"icon.png\", \"sizes\": \"512x512\", \"type\": \"image/png\", \"purpose\": \"any\"}] }";
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:"reload"})))).then(()=>self.skipWaiting()))});

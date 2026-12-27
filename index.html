@@ -1750,6 +1750,7 @@ firebase/compat/app/dist/esm/index.esm.js:
       '<label>Identifiant<input id="fbg-id" autocomplete="username" autocapitalize="none" placeholder="ex. secretaire ou votre e-mail"></label>' +
       '<label>Mot de passe<input id="fbg-pw" type="password" autocomplete="current-password"></label>' +
       '<button class="fbg-btn" id="fbg-go">Se connecter</button>' +
+      '<button class="fbg-btn sec" id="fbg-lost">Mot de passe oublié ?</button>' +
       '<p id="fbg-msg" class="fbg-msg"></p>' +
       '<details class="fbg-first"><summary>Directeur : première installation</summary>' +
       '<p class="fbg-sub">Créez le compte du directeur avec l\'adresse <b>' + esc(OWNER_EMAILS[0]) + '</b> et un mot de passe que vous gardez pour vous. Google enverra un lien de confirmation à cette adresse.</p>' +
@@ -1757,6 +1758,15 @@ firebase/compat/app/dist/esm/index.esm.js:
       '<label>Choisissez un mot de passe (6 caractères minimum)<input id="fbg-op" type="password" autocomplete="new-password"></label>' +
       '<button class="fbg-btn sec" id="fbg-create">Créer le compte du directeur</button></details>'
     );
+    $("#fbg-lost").onclick = function () {
+      var em = OWNER_EMAILS[0], id = $("#fbg-id").value.trim().toLowerCase(), b = this;
+      if (id && id !== em) { msg("Seul le directeur (" + em + ") reçoit un lien. Pour les autres comptes, demandez au directeur."); return; }
+      b.disabled = true; msg("Envoi du lien…");
+      auth.languageCode = "fr";
+      auth.sendPasswordResetEmail(em).then(function () {
+        msg("Lien envoyé à " + em + ". Ouvrez cette boîte mail (regardez aussi les spams), choisissez un nouveau mot de passe, puis connectez-vous ici.");
+      }).catch(function (e) { b.disabled = false; msg(authErr(e)); });
+    };
     $("#fbg-go").onclick = function () {
       var b = this; b.disabled = true; msg("Connexion…");
       auth.signInWithEmailAndPassword(toEmail($("#fbg-id").value), $("#fbg-pw").value)
