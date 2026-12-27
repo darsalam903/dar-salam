@@ -1,0 +1,39 @@
+name: mdp
+on:
+  push:
+    paths: ['.github/workflows/mdp.yml']
+permissions:
+  contents: write
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          import hashlib
+          def r(f,a,b):
+              t=open(f,encoding='utf-8',newline='').read();assert t.count(a)==1,(f,t.count(a),a)
+              open(f,'w',encoding='utf-8',newline='').write(t.replace(a,b))
+          G="""      '<button class="fbg-btn" id="fbg-go">Se connecter</button>' +"""
+          r('index.html',G,G+"\n"+"""      '<button class="fbg-btn sec" id="fbg-lost">Mot de passe oublié ?</button>' +""")
+          C='    $("#fbg-go").onclick = function () {'
+          N=['    $("#fbg-lost").onclick = function () {',
+          '      var em = OWNER_EMAILS[0], id = $("#fbg-id").value.trim().toLowerCase(), b = this;',
+          '      if (id && id !== em) { msg("Seul le directeur (" + em + ") reçoit un lien. Pour les autres comptes, demandez au directeur."); return; }',
+          '      b.disabled = true; msg("Envoi du lien…");',
+          '      auth.languageCode = "fr";',
+          '      auth.sendPasswordResetEmail(em).then(function () {',
+          '        msg("Lien envoyé à " + em + ". Ouvrez cette boîte mail (regardez aussi les spams), choisissez un nouveau mot de passe, puis connectez-vous ici.");',
+          '      }).catch(function (e) { b.disabled = false; msg(authErr(e)); });',
+          '    };']
+          r('index.html',C,"\n".join(N+[C]))
+          r('sw.js','const V="dar-4"','const V="dar-5"')
+          assert hashlib.sha256(open('index.html','rb').read()).hexdigest()=='d87251568082ec65412b6cfd148162ab46843490772a678920059a0e217cb15f','index.html'
+          assert hashlib.sha256(open('sw.js','rb').read()).hexdigest()=='bb710770e98eb4068b194744e99508657efd410e62a735c55598d1c035b7a4f3','sw.js'
+      - run: |
+          node --check sw.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Bouton mot de passe oublie pour le directeur"
+          git push
