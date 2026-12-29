@@ -1,0 +1,36 @@
+name: annee
+on:
+  push:
+    paths: ['.github/workflows/annee-dar-salam.yml']
+permissions:
+  contents: write
+jobs:
+  maj:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          import hashlib,textwrap,urllib.request
+          rd=lambda f:open(f,encoding='utf-8',newline='').read()
+          wr=lambda f,t:open(f,'w',encoding='utf-8',newline='').write(t)
+          sha=lambda f:hashlib.sha256(open(f,'rb').read()).hexdigest()
+          u='https://raw.githubusercontent.com/Sabilsalam2026/sabil-salam/5fe956e/.github/workflows/annee-sabil-salam.yml'
+          b=urllib.request.urlopen(u).read()
+          assert hashlib.sha256(b).hexdigest()=='2b654e25cbf818f89c013b7639cc9fc97f15e4a3b9599a438d6dc8b91c8b4f54'
+          s=b.decode('utf-8')
+          t=rd('app.js')
+          t=t[:t.index(';/* Gestion Dar Salam - module « Nouvelle année scolaire »')].rstrip()+'\n'
+          exec(textwrap.dedent(s[s.index("          MOD=r"):s.index("          #FIN")]))
+          wr('app.js',t)
+          w=rd('sw.js');assert w.count('const V="dar-5"')==1
+          wr('sw.js',w.replace('const V="dar-5"','const V="dar-6"'))
+          assert sha('app.js')=='5f9a0413938f965734f6dbf6c1c78592d628ec1a66c168100ce468c411405697'
+          assert sha('sw.js')=='a1c31657894e2facc6445e1ad5fadddd8a5b47ef339923e2346e6611f9653219'
+      - run: |
+          node --check app.js
+          node --check sw.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Reinscription des anciens eleves et dettes de l'annee passee"
+          git push
